@@ -18,6 +18,7 @@ import (
 
 	"github.com/tmc/langchaingo/callbacks"
 	"github.com/tmc/langchaingo/llms"
+	"github.com/tmc/langchaingo/llms/googleai/googleauth"
 	"github.com/tmc/langchaingo/llms/vertex/internal/vertexclient"
 	"google.golang.org/api/option"
 	htransport "google.golang.org/api/transport/http"
@@ -58,6 +59,16 @@ func NewWithContext(ctx context.Context, opts ...Option) (*LLM, error) {
 
 	httpClient := o.httpClient
 	if httpClient == nil {
+		// Turn a supplied service-account key into a token source, restricting
+		// the accepted credential type rather than passing the raw JSON to the
+		// Google client, which would act on any credential type.
+		if len(o.credentialsJSON) > 0 {
+			ts, err := googleauth.ServiceAccountTokenSourceFromJSON(ctx, o.credentialsJSON, defaultCloudPlatformScope)
+			if err != nil {
+				return nil, err
+			}
+			o.clientOpts = append(o.clientOpts, option.WithTokenSource(ts))
+		}
 		clientOpts := append([]option.ClientOption{option.WithScopes(defaultCloudPlatformScope)}, o.clientOpts...)
 		c, _, err := htransport.NewClient(ctx, clientOpts...)
 		if err != nil {

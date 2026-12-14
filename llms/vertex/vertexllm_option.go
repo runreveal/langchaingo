@@ -18,6 +18,11 @@ type options struct {
 	publisher       string
 	callbackHandler callbacks.Handler
 
+	// credentialsJSON holds a service-account key supplied via
+	// WithCredentialsJSON. New turns it into a token source with googleauth,
+	// which accepts only a service account key.
+	credentialsJSON []byte
+
 	// clientOpts are passed through to google.golang.org/api/transport/http
 	// when building the authenticated HTTP client. They handle credentials,
 	// custom HTTP transports, and testing hooks like a custom endpoint.
@@ -58,29 +63,11 @@ func WithPublisher(publisher string) Option {
 	}
 }
 
-// WithCredentialsFile authenticates using a GCP service-account JSON file.
-func WithCredentialsFile(path string) Option {
-	return func(o *options) {
-		if path == "" {
-			return
-		}
-		// The replacement, option.WithAuthCredentialsFile, requires choosing
-		// which credential types to accept; keep the existing behavior until
-		// that is decided.
-		//nolint:staticcheck // SA1019: see above.
-		o.clientOpts = append(o.clientOpts, option.WithCredentialsFile(path))
-	}
-}
-
-// WithCredentialsJSON authenticates using in-memory GCP service-account JSON.
+// WithCredentialsJSON authenticates using an in-memory GCP service-account key.
+// The JSON must be a service account key; New rejects any other credential type.
 func WithCredentialsJSON(data []byte) Option {
 	return func(o *options) {
-		if len(data) == 0 {
-			return
-		}
-		// See WithCredentialsFile for why the deprecated option is kept.
-		//nolint:staticcheck // SA1019: see WithCredentialsFile.
-		o.clientOpts = append(o.clientOpts, option.WithCredentialsJSON(data))
+		o.credentialsJSON = data
 	}
 }
 
