@@ -7,6 +7,9 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 )
 
@@ -80,5 +83,38 @@ func TestServiceAccountTokenSourceFromJSON_RejectsNonServiceAccount(t *testing.T
 func TestServiceAccountTokenSourceFromJSON_RejectsMalformed(t *testing.T) {
 	if _, err := ServiceAccountTokenSourceFromJSON(context.Background(), []byte("not json")); err == nil {
 		t.Fatal("expected error for malformed JSON")
+	}
+}
+
+// TestServiceAccountTokenSourceFromJSON_DoesNotContactExternalAccountURLs
+// confirms a rejected external_account document is refused before any of its
+// URLs are contacted: the credential type is checked before the credential is
+// constructed, so neither token_url nor credential_source is fetched.
+func TestServiceAccountTokenSourceFromJSON_DoesNotContactExternalAccountURLs(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+
+	blob, err := json.Marshal(map[string]any{
+		"type":               "external_account",
+		"audience":           "//iam.googleapis.com/projects/0/locations/global/workloadIdentityPools/x/providers/x",
+		"subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+		"token_url":          srv.URL + "/token",
+		"credential_source": map[string]any{
+			"url":    srv.URL + "/source",
+			"format": map[string]string{"type": "text"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ServiceAccountTokenSourceFromJSON(context.Background(), blob); err == nil {
+		t.Fatal("expected external_account credentials to be rejected")
+	}
+	if n := requests.Load(); n != 0 {
+		t.Fatalf("external_account credentials reached a URL: %d request(s)", n)
 	}
 }
