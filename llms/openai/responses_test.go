@@ -485,6 +485,30 @@ func TestUseResponsesAPIRouting(t *testing.T) {
 			baseURL: "https://inference.do-ai.run/v1", want: false,
 		},
 		{
+			name: "an OpenAI regional host routes like the stock endpoint", model: "gpt-6-astra",
+			baseURL: "https://us.api.openai.com/v1", want: true,
+		},
+		{
+			name: "a regional host with a trailing slash", model: "gpt-5.6-terra",
+			baseURL: "https://eu.api.openai.com/v1/", want: true,
+		},
+		{
+			name: "a regional host still leaves older models on chat completions", model: "gpt-4o",
+			baseURL: "https://us.api.openai.com/v1", want: false,
+		},
+		{
+			name: "a nested subdomain is not a regional host", model: "gpt-5.6-terra",
+			baseURL: "https://a.us.api.openai.com/v1", want: false,
+		},
+		{
+			name: "a look-alike host is not a regional host", model: "gpt-5.6-terra",
+			baseURL: "https://us.api.openai.com.example.com/v1", want: false,
+		},
+		{
+			name: "a regional host on another path is not stock", model: "gpt-5.6-terra",
+			baseURL: "https://us.api.openai.com/proxy/v1", want: false,
+		},
+		{
 			name: "a custom base URL can opt in", model: "gpt-5.6-terra",
 			baseURL: "https://my-azure.openai.azure.com", opts: []llms.CallOption{WithResponsesAPI()}, want: true,
 		},

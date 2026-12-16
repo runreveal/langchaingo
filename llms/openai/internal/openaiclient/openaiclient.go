@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -177,8 +178,27 @@ func (c *Client) CreateChat(ctx context.Context, r *ChatRequest) (*ChatCompletio
 // IsDefaultBaseURL reports whether the client talks to the stock OpenAI
 // endpoint. Behaviour that depends on OpenAI-only features is gated on this,
 // since OpenAI-compatible servers implement varying subsets of the API.
+//
+// OpenAI's data residency hosts (us.api.openai.com, eu.api.openai.com, ...)
+// serve the same API and count as stock.
 func (c *Client) IsDefaultBaseURL() bool {
-	return c.apiType == APITypeOpenAI && (c.baseURL == "" || c.baseURL == defaultBaseURL)
+	if c.apiType != APITypeOpenAI {
+		return false
+	}
+	if c.baseURL == "" || c.baseURL == defaultBaseURL {
+		return true
+	}
+	return isOpenAIRegionalBaseURL(c.baseURL)
+}
+
+func isOpenAIRegionalBaseURL(baseURL string) bool {
+	u, err := url.Parse(baseURL)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" ||
+		u.RawQuery != "" || u.Fragment != "" || u.Path != "/v1" {
+		return false
+	}
+	region, ok := strings.CutSuffix(strings.ToLower(u.Hostname()), ".api.openai.com")
+	return ok && region != "" && !strings.Contains(region, ".")
 }
 
 func IsAzure(apiType APIType) bool {
