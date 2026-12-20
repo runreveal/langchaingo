@@ -42,7 +42,13 @@ func newClient(opts ...Option) (*options, *openaiclient.Client, error) {
 		}
 	}
 
-	if len(options.token) == 0 {
+	if options.noAuth {
+		if options.apiType != APITypeOpenAI {
+			return options, nil, errors.New("no-auth mode is only supported for OpenAI-compatible endpoints")
+		}
+		options.token = ""
+	}
+	if len(options.token) == 0 && !options.noAuth {
 		return options, nil, ErrMissingToken
 	}
 
