@@ -350,6 +350,9 @@ type ChatMessage struct { //nolint:musttag
 	// on it use. vLLM reads replayed reasoning only from this field, so the two
 	// are kept apart rather than folded into one.
 	Reasoning string `json:"reasoning,omitempty"`
+
+	// ReasoningDetails keeps OpenRouter's opaque signed/encrypted blocks.
+	ReasoningDetails []json.RawMessage `json:"reasoning_details,omitempty"`
 }
 
 func (m ChatMessage) MarshalJSON() ([]byte, error) {
@@ -376,8 +379,9 @@ func (m ChatMessage) MarshalJSON() ([]byte, error) {
 			ToolCallID string `json:"tool_call_id,omitempty"`
 
 			// This field is only used with the deepseek-reasoner model and represents the reasoning contents of the assistant message before the final answer.
-			ReasoningContent string `json:"reasoning_content,omitempty"`
-			Reasoning        string `json:"reasoning,omitempty"`
+			ReasoningContent string            `json:"reasoning_content,omitempty"`
+			Reasoning        string            `json:"reasoning,omitempty"`
+			ReasoningDetails []json.RawMessage `json:"reasoning_details,omitempty"`
 		}(m)
 		return json.Marshal(msg)
 	}
@@ -395,8 +399,9 @@ func (m ChatMessage) MarshalJSON() ([]byte, error) {
 		ToolCallID string `json:"tool_call_id,omitempty"`
 
 		// This field is only used with the deepseek-reasoner model and represents the reasoning contents of the assistant message before the final answer.
-		ReasoningContent string `json:"reasoning_content,omitempty"`
-		Reasoning        string `json:"reasoning,omitempty"`
+		ReasoningContent string            `json:"reasoning_content,omitempty"`
+		Reasoning        string            `json:"reasoning,omitempty"`
+		ReasoningDetails []json.RawMessage `json:"reasoning_details,omitempty"`
 	}(m)
 	return json.Marshal(msg)
 }
@@ -424,8 +429,9 @@ func (m *ChatMessage) UnmarshalJSON(data []byte) error {
 		ToolCallID string `json:"tool_call_id,omitempty"`
 
 		// This field is only used with the deepseek-reasoner model and represents the reasoning contents of the assistant message before the final answer.
-		ReasoningContent string `json:"reasoning_content,omitempty"`
-		Reasoning        string `json:"reasoning,omitempty"`
+		ReasoningContent string            `json:"reasoning_content,omitempty"`
+		Reasoning        string            `json:"reasoning,omitempty"`
+		ReasoningDetails []json.RawMessage `json:"reasoning_details,omitempty"`
 	}{}
 	err := json.Unmarshal(data, &msg)
 	if err != nil {
@@ -544,7 +550,8 @@ type StreamedChatResponsePayload struct {
 			// This field is only used with the deepseek-reasoner model and represents the reasoning contents of the assistant message before the final answer.
 			ReasoningContent string `json:"reasoning_content,omitempty"`
 			// Reasoning is the same reasoning under the name vLLM uses.
-			Reasoning string `json:"reasoning,omitempty"`
+			Reasoning        string            `json:"reasoning,omitempty"`
+			ReasoningDetails []json.RawMessage `json:"reasoning_details,omitempty"`
 		} `json:"delta,omitempty"`
 		FinishReason FinishReason `json:"finish_reason,omitempty"`
 	} `json:"choices,omitempty"`
@@ -772,6 +779,11 @@ func combineStreamingChatResponse(
 		response.Choices[0].FinishReason = choice.FinishReason
 		response.Choices[0].Message.ReasoningContent += choice.Delta.ReasoningContent
 		response.Choices[0].Message.Reasoning += choice.Delta.Reasoning
+		details, err := mergeReasoningDetails(response.Choices[0].Message.ReasoningDetails, choice.Delta.ReasoningDetails)
+		if err != nil {
+			return nil, fmt.Errorf("merge streamed reasoning details: %w", err)
+		}
+		response.Choices[0].Message.ReasoningDetails = details
 
 		if choice.Delta.FunctionCall != nil {
 			chunk = updateFunctionCall(response.Choices[0].Message, choice.Delta.FunctionCall)

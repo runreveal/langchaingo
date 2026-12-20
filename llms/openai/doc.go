@@ -24,4 +24,14 @@
 //	    llms.WithMaxTokens(100),
 //	    openai.WithLegacyMaxTokensField(), // Forces use of max_tokens field
 //	)
+//
+// # Compatible Endpoints
+//
+// WithNoAuthentication explicitly disables API-key headers, even when the process
+// has OPENAI_API_KEY set. It is intended for deliberately unauthenticated endpoints.
+//
+// Some gateways return signed or encrypted reasoning_details with tool calls.
+// Read GenerationInfo[GenInfoReasoningDetails] as []json.RawMessage and replay it
+// with WithToolCallReasoningDetails, keyed by the assistant message's first tool
+// call ID. Keep the map conversation-scoped and do not rewrite opaque values.
 package openai

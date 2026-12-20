@@ -238,6 +238,10 @@ func (o *LLM) GenerateContent(ctx context.Context, messages []llms.MessageConten
 		newParts, toolCalls := ExtractToolParts(msg)
 		msg.MultiContent = newParts
 		msg.ToolCalls = toolCallsFromToolCalls(toolCalls)
+		if mc.Role == llms.ChatMessageTypeAI && len(msg.ToolCalls) > 0 {
+			details, _ := opts.Metadata[metaToolCallReasoningDetails].(map[string][]json.RawMessage)
+			msg.ReasoningDetails = details[msg.ToolCalls[0].ID]
+		}
 
 		chatMsgs = append(chatMsgs, msg)
 	}
@@ -377,6 +381,9 @@ func (o *LLM) GenerateContent(ctx context.Context, messages []llms.MessageConten
 		}
 		if reasoningField != "" {
 			choices[i].GenerationInfo[GenInfoReasoningField] = reasoningField
+		}
+		if len(c.Message.ReasoningDetails) > 0 {
+			choices[i].GenerationInfo[GenInfoReasoningDetails] = c.Message.ReasoningDetails
 		}
 
 		// Legacy function call handling

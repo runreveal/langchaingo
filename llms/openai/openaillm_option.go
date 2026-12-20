@@ -27,6 +27,7 @@ const (
 
 type options struct {
 	token        string
+	noAuth       bool
 	model        string
 	baseURL      string
 	organization string
@@ -64,6 +65,13 @@ func WithToken(token string) Option {
 	return func(opts *options) {
 		opts.token = token
 	}
+}
+
+// WithNoAuthentication disables API-key authentication, including keys inherited
+// from the environment. Use it only for an endpoint intentionally configured
+// without authentication. It takes precedence over WithToken.
+func WithNoAuthentication() Option {
+	return func(opts *options) { opts.noAuth = true }
 }
 
 // WithModel passes the OpenAI model to the client. If not set, the model

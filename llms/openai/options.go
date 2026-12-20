@@ -70,6 +70,19 @@ const (
 // calls so replayed reasoning goes back under the same name.
 const GenInfoReasoningField = "ReasoningField"
 
+// GenInfoReasoningDetails carries opaque chat-completions reasoning blocks.
+// Preserve them unmodified when replaying the assistant's tool calls.
+const GenInfoReasoningDetails = "ReasoningDetails"
+
+const metaToolCallReasoningDetails = "openai:tool_call_reasoning_details"
+
+// WithToolCallReasoningDetails attaches the original reasoning_details to
+// assistant messages identified by their first tool-call ID. Keep the map scoped
+// to one conversation; entries are not sent on unrelated messages.
+func WithToolCallReasoningDetails(details map[string][]json.RawMessage) llms.CallOption {
+	return func(opts *llms.CallOptions) { setMeta(opts, metaToolCallReasoningDetails, details) }
+}
+
 // apiFlavor selects which OpenAI endpoint serves a generation.
 type apiFlavor string
 
